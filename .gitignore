@@ -1,0 +1,10 @@
+.venv/
+figenv/
+ckpt/
+data/
+pods/
+results/
+logs/
+*.log
+*.safetensors
+__pycache__/

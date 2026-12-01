@@ -1,0 +1,50 @@
+name: Deploy blog to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "blog/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Pages
+        id: pages
+        uses: actions/configure-pages@v5
+
+      - name: Build blog HTML
+        run: |
+          mkdir -p blog/site/figs
+          python3 blog/build_page.py blog/draft.md blog/site/index.html \
+            --base-url "${{ steps.pages.outputs.base_url }}" \
+            --repo-url "${{ github.server_url }}/${{ github.repository }}"
+          cp blog/figs/*.png blog/figs/*.svg blog/site/figs/
+          touch blog/site/.nojekyll
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "blog/site"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

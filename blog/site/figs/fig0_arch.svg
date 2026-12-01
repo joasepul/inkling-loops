@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 350" width="920" height="350" font-family="Manrope, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="arr-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#101418"/>
+    </marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#008f72"/>
+    </marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#257de0"/>
+    </marker>
+    <marker id="arr-orange" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#d95f20"/>
+    </marker>
+  </defs>
+
+  <rect width="920" height="350" fill="#ffffff"/>
+
+  <!-- Section A label -->
+  <text x="20" y="24" font-size="11.5" font-weight="800" fill="#55606b" letter-spacing="0.06em">ARCHITECTURE &amp; TRAINABLE ADAPTER (26.4B TOTAL / 3.4B ACTIVE MoE)</text>
+
+  <!-- Input -->
+  <rect x="20" y="84" width="84" height="46" rx="6" fill="#f5f6f8" stroke="#c8cfd6" stroke-width="1.2"/>
+  <text x="62" y="104" text-anchor="middle" font-size="12" font-weight="700" fill="#101418">Tokens</text>
+  <text x="62" y="120" text-anchor="middle" font-size="10" fill="#55606b">Embed</text>
+
+  <line x1="104" y1="107" x2="128" y2="107" stroke="#101418" stroke-width="1.5" marker-end="url(#arr-ink)"/>
+
+  <!-- Prelude -->
+  <rect x="132" y="76" width="108" height="62" rx="6" fill="#eef4fc" stroke="#9ec2ee" stroke-width="1.3"/>
+  <text x="186" y="99" text-anchor="middle" font-size="12.5" font-weight="700" fill="#101418">Prelude</text>
+  <text x="186" y="115" text-anchor="middle" font-size="10.5" fill="#3a5169">Layers 0–5</text>
+  <text x="186" y="129" text-anchor="middle" font-size="9.5" fill="#55606b">frozen · 1×</text>
+
+  <line x1="240" y1="107" x2="274" y2="107" stroke="#101418" stroke-width="1.5" marker-end="url(#arr-ink)"/>
+
+  <!-- Looped Core outer container -->
+  <rect x="278" y="54" width="384" height="122" rx="10" fill="#f6fbf9" stroke="#008f72" stroke-width="1.8" stroke-dasharray="6,3"/>
+  <text x="292" y="73" font-size="12.5" font-weight="800" fill="#006b55">Looped Core: Layers 6–17</text>
+  <rect x="556" y="59" width="96" height="20" rx="10" fill="#008f72"/>
+  <text x="604" y="73" text-anchor="middle" font-size="10.5" font-weight="700" fill="#ffffff">× K passes</text>
+
+  <!-- Frozen base inside core -->
+  <rect x="292" y="84" width="164" height="78" rx="6" fill="#eef4fc" stroke="#9ec2ee" stroke-width="1.2"/>
+  <text x="374" y="104" text-anchor="middle" font-size="11.5" font-weight="700" fill="#101418">Frozen Base Weights</text>
+  <text x="374" y="121" text-anchor="middle" font-size="10" fill="#3a5169">GQA Attention</text>
+  <text x="374" y="135" text-anchor="middle" font-size="10" fill="#3a5169">MoE FFN (128 exp, top-8)</text>
+  <text x="374" y="151" text-anchor="middle" font-size="9.5" fill="#55606b">NVFP4 weights</text>
+
+  <!-- Plus sign -->
+  <text x="466" y="128" text-anchor="middle" font-size="16" font-weight="800" fill="#008f72">+</text>
+
+  <!-- Trainable components inside core -->
+  <rect x="472" y="84" width="182" height="78" rx="6" fill="#e2f5ef" stroke="#008f72" stroke-width="1.3"/>
+  <text x="563" y="102" text-anchor="middle" font-size="11" font-weight="800" fill="#005a47">Trainable (60.1M · 0.23%)</text>
+  <text x="482" y="119" font-size="10" fill="#101418">• Message gates/query <tspan font-weight="700">28.4M</tspan></text>
+  <text x="482" y="135" font-size="10" fill="#101418">• Attn LoRA (r=64) <tspan font-weight="700">17.5M</tspan></text>
+  <text x="482" y="151" font-size="10" fill="#101418">• Parallel 256-d MLP <tspan font-weight="700">14.2M</tspan></text>
+
+  <!-- Recurrent loop-back arrow above core -->
+  <circle cx="678" cy="107" r="3" fill="#008f72"/>
+  <path d="M 678 107 L 678 39 L 260 39 L 260 99" fill="none" stroke="#008f72" stroke-width="2" marker-end="url(#arr-green)"/>
+  <rect x="370" y="29" width="212" height="18" rx="4" fill="#ffffff"/>
+  <text x="476" y="42" text-anchor="middle" font-size="10.5" font-weight="700" fill="#006b55">gated cross-pass state (p → p+1)</text>
+
+  <!-- Arrow from Core to Coda -->
+  <line x1="662" y1="107" x2="700" y2="107" stroke="#101418" stroke-width="1.5" marker-end="url(#arr-ink)"/>
+
+  <!-- Coda -->
+  <rect x="704" y="76" width="112" height="62" rx="6" fill="#eef4fc" stroke="#9ec2ee" stroke-width="1.3"/>
+  <text x="760" y="99" text-anchor="middle" font-size="12.5" font-weight="700" fill="#101418">Coda + Head</text>
+  <text x="760" y="115" text-anchor="middle" font-size="10.5" fill="#3a5169">Layers 18–23</text>
+  <text x="760" y="129" text-anchor="middle" font-size="9.5" fill="#55606b">frozen · readout</text>
+
+  <line x1="816" y1="107" x2="840" y2="107" stroke="#101418" stroke-width="1.5" marker-end="url(#arr-ink)"/>
+
+  <!-- Logits -->
+  <rect x="844" y="84" width="58" height="46" rx="6" fill="#f5f6f8" stroke="#c8cfd6" stroke-width="1.2"/>
+  <text x="873" y="104" text-anchor="middle" font-size="11.5" font-weight="700" fill="#101418">Logits</text>
+  <text x="873" y="119" text-anchor="middle" font-size="10" fill="#55606b">pass p</text>
+
+  <!-- Divider -->
+  <line x1="20" y1="194" x2="900" y2="194" stroke="#e3e6ea" stroke-width="1.2"/>
+
+  <!-- Section B label -->
+  <text x="20" y="214" font-size="11.5" font-weight="800" fill="#55606b" letter-spacing="0.06em">TRAINING SUPERVISION (400 STEPS, 1× A40, TBPTT = LAST 6 PASSES)</text>
+
+  <!-- Left training box: Text + CoT + Arith -->
+  <rect x="20" y="226" width="430" height="110" rx="8" fill="#fafcff" stroke="#c5daf5" stroke-width="1.3"/>
+  <text x="34" y="246" font-size="12" font-weight="800" fill="#1c5db3">1. Text, own K=3 CoT traces &amp; arithmetic</text>
+  <text x="34" y="262" font-size="10.5" fill="#55606b">K ~ U[3, 8] · anchor pass 3 to original, stabilize passes 3..K</text>
+
+  <!-- Pass pills for left box -->
+  <g transform="translate(34, 272)">
+    <rect x="0" y="0" width="38" height="22" rx="4" fill="#edf0f3" stroke="#c8cfd6"/>
+    <text x="19" y="15" text-anchor="middle" font-size="10" fill="#6b7785">p=1</text>
+    <rect x="46" y="0" width="38" height="22" rx="4" fill="#edf0f3" stroke="#c8cfd6"/>
+    <text x="65" y="15" text-anchor="middle" font-size="10" fill="#6b7785">p=2</text>
+    <rect x="92" y="0" width="38" height="22" rx="4" fill="#257de0"/>
+    <text x="111" y="15" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">p=3</text>
+    <rect x="138" y="0" width="38" height="22" rx="4" fill="#257de0"/>
+    <text x="157" y="15" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">p=4</text>
+    <text x="188" y="15" text-anchor="middle" font-size="11" fill="#55606b">…</text>
+    <rect x="200" y="0" width="38" height="22" rx="4" fill="#257de0"/>
+    <text x="219" y="15" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">p=K</text>
+    <text x="250" y="15" font-size="10" font-weight="600" fill="#1c5db3">← supervised (p ≥ 3)</text>
+  </g>
+  <text x="34" y="314" font-size="10.5" font-family="'JetBrains Mono', ui-monospace, monospace" fill="#101418">L_text = 0.3·CE_p + 0.7·KL(orig_K3 ‖ p) + hinge</text>
+  <text x="34" y="329" font-size="10" fill="#55606b">50% text batches = own correct K=3 CoT traces (preserves ~200-tok CoT)</text>
+
+  <!-- Right training box: Depth-aligned chains -->
+  <rect x="470" y="226" width="430" height="110" rx="8" fill="#fffaf7" stroke="#f5cfb8" stroke-width="1.3"/>
+  <text x="484" y="246" font-size="12" font-weight="800" fill="#b84a14">2. Depth-aligned variable chains (every 4th step)</text>
+  <text x="484" y="262" font-size="10.5" fill="#55606b">n ∈ [1, 12] hops · K = n + {0, 1, 2} (≤ 14) · teach “answer by n, hold”</text>
+
+  <!-- Pass pills for right box -->
+  <g transform="translate(484, 272)">
+    <rect x="0" y="0" width="38" height="22" rx="4" fill="#edf0f3" stroke="#c8cfd6"/>
+    <text x="19" y="15" text-anchor="middle" font-size="10" fill="#6b7785">p=1</text>
+    <text x="49" y="15" text-anchor="middle" font-size="11" fill="#55606b">…</text>
+    <rect x="60" y="0" width="46" height="22" rx="4" fill="#edf0f3" stroke="#c8cfd6"/>
+    <text x="83" y="15" text-anchor="middle" font-size="10" fill="#6b7785">p=n−1</text>
+    <rect x="114" y="0" width="38" height="22" rx="4" fill="#f47230"/>
+    <text x="133" y="15" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">p=n</text>
+    <rect x="160" y="0" width="46" height="22" rx="4" fill="#f47230"/>
+    <text x="183" y="15" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">p=n+1</text>
+    <rect x="214" y="0" width="38" height="22" rx="4" fill="#f47230"/>
+    <text x="233" y="15" text-anchor="middle" font-size="10" font-weight="700" fill="#ffffff">p=K</text>
+    <text x="262" y="15" font-size="10" font-weight="600" fill="#b84a14">← supervised (p ≥ n)</text>
+  </g>
+  <text x="484" y="314" font-size="10.5" font-family="'JetBrains Mono', ui-monospace, monospace" fill="#101418">L_chain = answer-token CE_p + hinge (p ≥ n)</text>
+  <text x="484" y="329" font-size="10" fill="#55606b">Extrapolates from trained n ≤ 12 up to 24–32 hops at 3–4 hops/pass</text>
+</svg>
