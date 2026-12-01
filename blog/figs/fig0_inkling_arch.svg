@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 340" width="920" height="340" font-family="Manrope, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <defs>
+    <marker id="arr-ink" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#101418"/>
+    </marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#257de0"/>
+    </marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#d9483b"/>
+    </marker>
+  </defs>
+
+  <rect width="920" height="340" fill="#ffffff"/>
+
+  <!-- Top Section Label -->
+  <text x="20" y="23" font-size="11.5" font-weight="800" fill="#55606b" letter-spacing="0.06em">INKLING-2-MINI ARCHITECTURE · 26.4B TOTAL / 3.4B ACTIVE MoE (24 PHYSICAL LAYERS)</text>
+
+  <!-- Input Tokens -->
+  <rect x="20" y="82" width="80" height="46" rx="6" fill="#f5f6f8" stroke="#c8cfd6" stroke-width="1.2"/>
+  <text x="60" y="102" text-anchor="middle" font-size="12" font-weight="700" fill="#101418">Tokens</text>
+  <text x="60" y="118" text-anchor="middle" font-size="10" fill="#55606b">Embed</text>
+
+  <line x1="100" y1="105" x2="122" y2="105" stroke="#101418" stroke-width="1.5" marker-end="url(#arr-ink)"/>
+
+  <!-- Prelude -->
+  <rect x="126" y="72" width="118" height="66" rx="6" fill="#f5f8fc" stroke="#b6cde8" stroke-width="1.3"/>
+  <text x="185" y="95" text-anchor="middle" font-size="12.5" font-weight="700" fill="#101418">Prelude</text>
+  <text x="185" y="112" text-anchor="middle" font-size="10.5" fill="#3a5169">Layers 0–5</text>
+  <text x="185" y="127" text-anchor="middle" font-size="9.5" fill="#55606b">6 layers · 1×</text>
+
+  <line x1="244" y1="105" x2="278" y2="105" stroke="#101418" stroke-width="1.5" marker-end="url(#arr-ink)"/>
+
+  <!-- Looped Core -->
+  <rect x="282" y="54" width="336" height="102" rx="10" fill="#eef5fe" stroke="#257de0" stroke-width="1.8"/>
+  <text x="298" y="75" font-size="12.5" font-weight="800" fill="#1857a4">Looped Core: Layers 6–17</text>
+  <rect x="522" y="61" width="82" height="20" rx="10" fill="#257de0"/>
+  <text x="563" y="75" text-anchor="middle" font-size="10.5" font-weight="700" fill="#ffffff">× K passes</text>
+  <text x="298" y="93" font-size="10.5" fill="#3a5169">12 weight-tied MoE transformer layers (trained at K = 3)</text>
+
+  <!-- 3 spec chips inside Looped Core -->
+  <rect x="298" y="105" width="104" height="38" rx="5" fill="#ffffff" stroke="#b6cde8" stroke-width="1"/>
+  <text x="350" y="121" text-anchor="middle" font-size="10" font-weight="700" fill="#101418">Sparse MoE</text>
+  <text x="350" y="135" text-anchor="middle" font-size="9.5" fill="#55606b">128 exp · top-8</text>
+
+  <rect x="410" y="105" width="94" height="38" rx="5" fill="#ffffff" stroke="#b6cde8" stroke-width="1"/>
+  <text x="457" y="121" text-anchor="middle" font-size="10" font-weight="700" fill="#101418">Attention</text>
+  <text x="457" y="135" text-anchor="middle" font-size="9.5" fill="#55606b">Gated GQA</text>
+
+  <rect x="512" y="105" width="92" height="38" rx="5" fill="#ffffff" stroke="#b6cde8" stroke-width="1"/>
+  <text x="558" y="121" text-anchor="middle" font-size="10" font-weight="700" fill="#101418">Weights</text>
+  <text x="558" y="135" text-anchor="middle" font-size="9.5" fill="#55606b">NVFP4 (L0–19)</text>
+
+  <!-- Recurrent loop-back arrow above core -->
+  <circle cx="638" cy="105" r="3" fill="#257de0"/>
+  <path d="M 638 105 L 638 38 L 264 38 L 264 97" fill="none" stroke="#257de0" stroke-width="2" marker-end="url(#arr-blue)"/>
+  <rect x="318" y="28" width="268" height="18" rx="4" fill="#ffffff"/>
+  <text x="452" y="41" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1857a4">learned cross-pass message gates (q / k / v / mlp)</text>
+
+  <!-- Arrow Core to Coda -->
+  <line x1="618" y1="105" x2="652" y2="105" stroke="#101418" stroke-width="1.5" marker-end="url(#arr-ink)"/>
+
+  <!-- Coda -->
+  <rect x="656" y="72" width="120" height="66" rx="6" fill="#f5f8fc" stroke="#b6cde8" stroke-width="1.3"/>
+  <text x="716" y="95" text-anchor="middle" font-size="12.5" font-weight="700" fill="#101418">Coda + Head</text>
+  <text x="716" y="112" text-anchor="middle" font-size="10.5" fill="#3a5169">Layers 18–23</text>
+  <text x="716" y="127" text-anchor="middle" font-size="9.5" fill="#55606b">MXFP8 (L20–23)</text>
+
+  <line x1="776" y1="105" x2="798" y2="105" stroke="#101418" stroke-width="1.5" marker-end="url(#arr-ink)"/>
+
+  <!-- Logits -->
+  <rect x="802" y="82" width="94" height="46" rx="6" fill="#f5f6f8" stroke="#c8cfd6" stroke-width="1.2"/>
+  <text x="849" y="102" text-anchor="middle" font-size="12" font-weight="700" fill="#101418">Logits</text>
+  <text x="849" y="118" text-anchor="middle" font-size="10" fill="#55606b">next token</text>
+
+  <!-- Divider -->
+  <line x1="20" y1="174" x2="896" y2="174" stroke="#e3e6ea" stroke-width="1.2"/>
+
+  <!-- Bottom Section Label -->
+  <text x="20" y="195" font-size="11.5" font-weight="800" fill="#55606b" letter-spacing="0.06em">UNROLLED FORWARD PASS: TRAINED AT K = 3 (48 EFFECTIVE LAYERS) VS. TURNING THE DIAL TO K = 4</text>
+
+  <!-- Unrolled K=3 row -->
+  <rect x="20" y="212" width="68" height="42" rx="6" fill="#f5f8fc" stroke="#b6cde8" stroke-width="1.2"/>
+  <text x="54" y="230" text-anchor="middle" font-size="11" font-weight="700" fill="#101418">L0–5</text>
+  <text x="54" y="245" text-anchor="middle" font-size="9.5" fill="#55606b">prelude</text>
+
+  <line x1="88" y1="233" x2="104" y2="233" stroke="#101418" stroke-width="1.4" marker-end="url(#arr-ink)"/>
+
+  <rect x="108" y="212" width="106" height="42" rx="6" fill="#eef5fe" stroke="#257de0" stroke-width="1.4"/>
+  <text x="161" y="230" text-anchor="middle" font-size="11" font-weight="700" fill="#1857a4">Pass 1</text>
+  <text x="161" y="245" text-anchor="middle" font-size="9.5" fill="#3a5169">L6–17</text>
+
+  <line x1="214" y1="233" x2="242" y2="233" stroke="#257de0" stroke-width="1.5" marker-end="url(#arr-blue)"/>
+  <text x="228" y="226" text-anchor="middle" font-size="9" font-weight="600" fill="#1857a4">msg</text>
+
+  <rect x="246" y="212" width="106" height="42" rx="6" fill="#eef5fe" stroke="#257de0" stroke-width="1.4"/>
+  <text x="299" y="230" text-anchor="middle" font-size="11" font-weight="700" fill="#1857a4">Pass 2</text>
+  <text x="299" y="245" text-anchor="middle" font-size="9.5" fill="#3a5169">L6–17</text>
+
+  <line x1="352" y1="233" x2="380" y2="233" stroke="#257de0" stroke-width="1.5" marker-end="url(#arr-blue)"/>
+  <text x="366" y="226" text-anchor="middle" font-size="9" font-weight="600" fill="#1857a4">msg</text>
+
+  <rect x="384" y="212" width="106" height="42" rx="6" fill="#dbeafe" stroke="#257de0" stroke-width="1.7"/>
+  <text x="437" y="230" text-anchor="middle" font-size="11" font-weight="800" fill="#1857a4">Pass 3</text>
+  <text x="437" y="245" text-anchor="middle" font-size="9.5" fill="#3a5169">L6–17</text>
+
+  <line x1="490" y1="233" x2="510" y2="233" stroke="#101418" stroke-width="1.4" marker-end="url(#arr-ink)"/>
+
+  <rect x="514" y="212" width="72" height="42" rx="6" fill="#f5f8fc" stroke="#b6cde8" stroke-width="1.2"/>
+  <text x="550" y="230" text-anchor="middle" font-size="11" font-weight="700" fill="#101418">L18–23</text>
+  <text x="550" y="245" text-anchor="middle" font-size="9.5" fill="#55606b">coda</text>
+
+  <line x1="586" y1="233" x2="600" y2="233" stroke="#101418" stroke-width="1.4" marker-end="url(#arr-ink)"/>
+
+  <!-- K=3 outcome badge -->
+  <rect x="604" y="212" width="292" height="42" rx="6" fill="#e6f7f2" stroke="#008f72" stroke-width="1.4"/>
+  <text x="750" y="230" text-anchor="middle" font-size="11" font-weight="800" fill="#005a47">K = 3 (trained) · 48 effective layers</text>
+  <text x="750" y="245" text-anchor="middle" font-size="10" fill="#1f4e43">WikiText ppl 7.6 · GSM8K CoT 95%</text>
+
+  <!-- Branch to K=4 failure -->
+  <path d="M 437 254 L 437 297 L 462 297" fill="none" stroke="#d9483b" stroke-width="1.6" stroke-dasharray="4,3" marker-end="url(#arr-red)"/>
+  <text x="430" y="286" text-anchor="end" font-size="9.5" font-weight="700" fill="#b83227">set K = 4</text>
+
+  <rect x="466" y="276" width="110" height="42" rx="6" fill="#fef2f2" stroke="#d9483b" stroke-width="1.5" stroke-dasharray="5,3"/>
+  <text x="521" y="294" text-anchor="middle" font-size="11" font-weight="800" fill="#b83227">Pass 4</text>
+  <text x="521" y="309" text-anchor="middle" font-size="9.5" fill="#9b2c2c">L6–17 (resets!)</text>
+
+  <line x1="576" y1="297" x2="600" y2="297" stroke="#d9483b" stroke-width="1.5" stroke-dasharray="4,3" marker-end="url(#arr-red)"/>
+
+  <!-- K=4 outcome badge -->
+  <rect x="604" y="276" width="292" height="42" rx="6" fill="#fef2f2" stroke="#d9483b" stroke-width="1.4"/>
+  <text x="750" y="294" text-anchor="middle" font-size="11" font-weight="800" fill="#9b2c2c">K = 4 (test-time dial) · 60 effective layers</text>
+  <text x="750" y="309" text-anchor="middle" font-size="10" fill="#7f1d1d">Collapses: ppl 11.6 · GSM8K CoT 5%</text>
+</svg>

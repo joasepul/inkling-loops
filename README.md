@@ -4,7 +4,7 @@
 
 [Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini) is a 26.4B-total / 3.4B-active looped MoE transformer whose middle 12 layers (layers 6–17) run **three times** per token. Increase the loop count from `K=3` to `K=4` at inference time and it collapses: WikiText-103 perplexity jumps `7.6 → 11.6` and CoT GSM8K drops `95% → 5%` (91% repetition).
 
-The cause is a **period-3 limit cycle** induced by fixed-`K=3` training—a failure mode we also replicate on [LoopRes-Qwen3-1.7B](https://huggingface.co/oahzxl/LoopRes-Qwen3-1.7B). This repo contains the diagnostic probes, training code, benchmarks, and a **60.1M-parameter adapter (0.23% of weights, 400 steps on one A40)** that removes the cycle, preserves `K=3` benchmarks and full-length CoT across `K=3..8`, and turns extra loop passes into ~3–4 hops of serial reasoning per pass.
+The cause is a **period-3 limit cycle** induced by fixed-`K=3` training (a failure mode we also replicate on [LoopRes-Qwen3-1.7B](https://huggingface.co/oahzxl/LoopRes-Qwen3-1.7B)). This repo contains the diagnostic probes, training code, benchmarks, and a **60.1M-parameter adapter (0.23% of weights, 400 steps on one A40)** that removes the cycle, preserves `K=3` benchmarks and full-length CoT across `K=3..8`, and turns extra loop passes into ~3–4 hops of serial reasoning per pass.
 
 ![Variable chains before and after](blog/figs/fig9_hops_before_after.png)
 
@@ -14,7 +14,7 @@ The cause is a **period-3 limit cycle** induced by fixed-`K=3` training—a fail
 |---|---|---|---|---|
 | **Loop dynamics** | Period-3 limit cycle | Lazy fixed point (flat from K=2) | Breaks K=4, drifts K≥5 | Refines K=3–8, then converges |
 | **MMLU / ARC / HellaSwag** (best) | **.800 / .935 / .720** | .753 / .932 / .667 | .791 / .938 / .645 *(decays K≥5)* | **.798 / .955 / .705** *(holds to K=12)* |
-| **CoT GSM8K** (K=3 / 4 / 6 / 8) | 95 / **5** / 94 / —% | 95 / 95 / 95 / 97% | 95 / 97 / 94 / 93% | **96 / 96 / 96 / 95%** |
+| **CoT GSM8K** (K=3 / 4 / 6 / 8) | 95 / **5** / 94 / n/a | 95 / 95 / 95 / 97% | 95 / 97 / 94 / 93% | **96 / 96 / 96 / 95%** |
 | **Variable chains** (max depth) | 4 hops (.61 at K=3), crashes at K=4 | 2 hops (.56); ≤.03 at ≥4 hops | 4 hops (.68), decays K≥5 | **16 hops (.96), 32 hops (.75)** |
 | **BBH Bool / Logic / Track** (no CoT, best) | .74 / .76 / .25 *(cycles)* | .68 / .71 / .22 *(flat; chance track)* | .72 / .75 / .24 *(decays)* | **.81 (monotone) / .82 / .38** |
 | **Clean short format** (K=3 / 4 / 12) | 28 / 11 / 18 | 21 / 22 / 19 | 28 / 26 / 17 | **28 / 28 / 28** |

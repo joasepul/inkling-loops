@@ -25,7 +25,7 @@ teaches the loop that more passes mean more hops.
 
 | | K=3 | K=4 | K=6 | K=8 |
 |---|---|---|---|---|
-| Inkling-2-Mini (released) | 0.953 | **0.047** | 0.938 | — |
+| Inkling-2-Mini (released) | 0.953 | **0.047** | 0.938 | n/a |
 | **this adapter** | **0.961** | **0.961** | **0.961** | **0.945** |
 
 **No-CoT accuracy at each model's best K** (in brackets: at K=12):
