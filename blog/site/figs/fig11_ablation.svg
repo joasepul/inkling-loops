@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 330" width="920" height="330" font-family="Manrope, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif">
+  <rect width="920" height="330" fill="#ffffff"/>
+
+  <!-- Title -->
+  <text x="20" y="26" font-size="13" font-weight="800" fill="#101418">Ablation: inference knockout on v4b vs. stripped-down training (v5_minimal)</text>
+  <text x="20" y="44" font-size="10.5" fill="#55606b">Best accuracy across K on identical A40 evaluation runs (chains: 100/cell, K=1..16; BBH: K=1..12; GSM8K CoT: n=128 at K=8)</text>
+
+  <!-- Legend -->
+  <g transform="translate(20, 58)">
+    <rect x="0" y="0" width="12" height="12" rx="2" fill="#008f72"/>
+    <text x="17" y="10" font-size="10.5" font-weight="700" fill="#101418">v4b full (60.1M)</text>
+
+    <rect x="148" y="0" width="12" height="12" rx="2" fill="#68c7b3"/>
+    <text x="165" y="10" font-size="10.5" fill="#101418">v4b no_mlp (knockout)</text>
+
+    <rect x="330" y="0" width="12" height="12" rx="2" fill="#e06655"/>
+    <text x="347" y="10" font-size="10.5" fill="#101418">v4b no_lora (knockout)</text>
+
+    <rect x="515" y="0" width="12" height="12" rx="2" fill="#257de0"/>
+    <text x="532" y="10" font-size="10.5" font-weight="700" fill="#101418">v5_minimal trained (45.9M: no MLP, no hinge, no arith)</text>
+  </g>
+
+  <!-- Plot area: x=62..900, y=90..280 (height=190 -> 1.0 = y=90, 0.0 = y=280) -->
+  <!-- Horizontal gridlines -->
+  <g stroke="#e8ecf0" stroke-width="1">
+    <line x1="62" y1="90" x2="900" y2="90"/>
+    <line x1="62" y1="137.5" x2="900" y2="137.5"/>
+    <line x1="62" y1="185" x2="900" y2="185"/>
+    <line x1="62" y1="232.5" x2="900" y2="232.5"/>
+  </g>
+  <line x1="62" y1="280" x2="900" y2="280" stroke="#101418" stroke-width="1.2"/>
+  <line x1="62" y1="90" x2="62" y2="280" stroke="#101418" stroke-width="1.2"/>
+
+  <!-- Y-axis ticks -->
+  <g font-size="10" fill="#55606b" text-anchor="end">
+    <text x="54" y="94">1.00</text>
+    <text x="54" y="141.5">0.75</text>
+    <text x="54" y="189">0.50</text>
+    <text x="54" y="236.5">0.25</text>
+    <text x="54" y="284">0.00</text>
+  </g>
+  <text x="16" y="185" transform="rotate(-90 16 185)" text-anchor="middle" font-size="10.5" font-weight="600" fill="#55606b">accuracy</text>
+
+  <!-- Chance reference dotted line at 0.25 on chains (y=232.5) -->
+  <line x1="62" y1="232.5" x2="425" y2="232.5" stroke="#9aa5b1" stroke-width="1" stroke-dasharray="3,3"/>
+  <text x="422" y="228" text-anchor="end" font-size="9" fill="#6b7785">chain chance (.25)</text>
+
+  <!-- Helper math: y(v) = 280 - 190 * v; h(v) = 190 * v -->
+  <!-- 7 groups across x=80..888 (spacing 118px; each bar w=20, gap=3 -> 4 bars = 89px) -->
+
+  <!-- Group 1: 16-hop chains (center ~124, start x=80): .93, .95, .78, .90 -->
+  <g transform="translate(80, 0)">
+    <rect x="0"  y="103.3" width="20" height="176.7" rx="2" fill="#008f72"/>
+    <text x="10" y="99" text-anchor="middle" font-size="9" font-weight="700" fill="#006b55">.93</text>
+    <rect x="23" y="99.5"  width="20" height="180.5" rx="2" fill="#68c7b3"/>
+    <text x="33" y="95" text-anchor="middle" font-size="9" fill="#2e7d6c">.95</text>
+    <rect x="46" y="131.8" width="20" height="148.2" rx="2" fill="#e06655"/>
+    <text x="56" y="127" text-anchor="middle" font-size="9" font-weight="700" fill="#b83227">.78</text>
+    <rect x="69" y="109.0" width="20" height="171.0" rx="2" fill="#257de0"/>
+    <text x="79" y="105" text-anchor="middle" font-size="9" font-weight="700" fill="#1857a4">.90</text>
+    <text x="44.5" y="298" text-anchor="middle" font-size="10.5" font-weight="700" fill="#101418">16-hop</text>
+    <text x="44.5" y="312" text-anchor="middle" font-size="9.5" fill="#55606b">chains</text>
+  </g>
+
+  <!-- Group 2: 24-hop chains (start x=198): .88, .78, .47, .76 -->
+  <g transform="translate(198, 0)">
+    <rect x="0"  y="112.8" width="20" height="167.2" rx="2" fill="#008f72"/>
+    <text x="10" y="108" text-anchor="middle" font-size="9" font-weight="700" fill="#006b55">.88</text>
+    <rect x="23" y="131.8" width="20" height="148.2" rx="2" fill="#68c7b3"/>
+    <text x="33" y="127" text-anchor="middle" font-size="9" fill="#2e7d6c">.78</text>
+    <rect x="46" y="190.7" width="20" height="89.3"  rx="2" fill="#e06655"/>
+    <text x="56" y="186" text-anchor="middle" font-size="9" font-weight="800" fill="#b83227">.47</text>
+    <rect x="69" y="135.6" width="20" height="144.4" rx="2" fill="#257de0"/>
+    <text x="79" y="131" text-anchor="middle" font-size="9" font-weight="700" fill="#1857a4">.76</text>
+    <text x="44.5" y="298" text-anchor="middle" font-size="10.5" font-weight="700" fill="#101418">24-hop</text>
+    <text x="44.5" y="312" text-anchor="middle" font-size="9.5" fill="#55606b">chains</text>
+  </g>
+
+  <!-- Group 3: 32-hop chains (start x=316): .63, .60, .32, .64 -->
+  <g transform="translate(316, 0)">
+    <rect x="0"  y="160.3" width="20" height="119.7" rx="2" fill="#008f72"/>
+    <text x="10" y="156" text-anchor="middle" font-size="9" font-weight="700" fill="#006b55">.63</text>
+    <rect x="23" y="166.0" width="20" height="114.0" rx="2" fill="#68c7b3"/>
+    <text x="33" y="161" text-anchor="middle" font-size="9" fill="#2e7d6c">.60</text>
+    <rect x="46" y="219.2" width="20" height="60.8"  rx="2" fill="#e06655"/>
+    <text x="56" y="214" text-anchor="middle" font-size="9" font-weight="800" fill="#b83227">.32</text>
+    <rect x="69" y="158.4" width="20" height="121.6" rx="2" fill="#257de0"/>
+    <text x="79" y="154" text-anchor="middle" font-size="9" font-weight="700" fill="#1857a4">.64</text>
+    <text x="44.5" y="298" text-anchor="middle" font-size="10.5" font-weight="700" fill="#101418">32-hop</text>
+    <text x="44.5" y="312" text-anchor="middle" font-size="9.5" fill="#55606b">chains</text>
+  </g>
+
+  <!-- Subtle vertical divider between synthetic chains and published benchmarks -->
+  <line x1="428" y1="92" x2="428" y2="280" stroke="#d5dbe2" stroke-width="1" stroke-dasharray="4,3"/>
+
+  <!-- Group 4: BBH Bool (start x=444): .81, .78, .79, .78 -->
+  <g transform="translate(444, 0)">
+    <rect x="0"  y="126.1" width="20" height="153.9" rx="2" fill="#008f72"/>
+    <text x="10" y="121" text-anchor="middle" font-size="9" font-weight="700" fill="#006b55">.81</text>
+    <rect x="23" y="131.8" width="20" height="148.2" rx="2" fill="#68c7b3"/>
+    <text x="33" y="127" text-anchor="middle" font-size="9" fill="#2e7d6c">.78</text>
+    <rect x="46" y="129.9" width="20" height="150.1" rx="2" fill="#e06655"/>
+    <text x="56" y="125" text-anchor="middle" font-size="9" fill="#b83227">.79</text>
+    <rect x="69" y="131.8" width="20" height="148.2" rx="2" fill="#257de0"/>
+    <text x="79" y="127" text-anchor="middle" font-size="9" font-weight="700" fill="#1857a4">.78</text>
+    <text x="44.5" y="298" text-anchor="middle" font-size="10.5" font-weight="700" fill="#101418">BBH Bool</text>
+    <text x="44.5" y="312" text-anchor="middle" font-size="9.5" fill="#55606b">no CoT</text>
+  </g>
+
+  <!-- Group 5: BBH Logic (start x=562): .82, .81, .79, .79 -->
+  <g transform="translate(562, 0)">
+    <rect x="0"  y="124.2" width="20" height="155.8" rx="2" fill="#008f72"/>
+    <text x="10" y="119" text-anchor="middle" font-size="9" font-weight="700" fill="#006b55">.82</text>
+    <rect x="23" y="126.1" width="20" height="153.9" rx="2" fill="#68c7b3"/>
+    <text x="33" y="121" text-anchor="middle" font-size="9" fill="#2e7d6c">.81</text>
+    <rect x="46" y="129.9" width="20" height="150.1" rx="2" fill="#e06655"/>
+    <text x="56" y="125" text-anchor="middle" font-size="9" fill="#b83227">.79</text>
+    <rect x="69" y="129.9" width="20" height="150.1" rx="2" fill="#257de0"/>
+    <text x="79" y="125" text-anchor="middle" font-size="9" font-weight="700" fill="#1857a4">.79</text>
+    <text x="44.5" y="298" text-anchor="middle" font-size="10.5" font-weight="700" fill="#101418">BBH Logic</text>
+    <text x="44.5" y="312" text-anchor="middle" font-size="9.5" fill="#55606b">no CoT</text>
+  </g>
+
+  <!-- Group 6: BBH Track (start x=680): .37, .37, .35, .35 -->
+  <g transform="translate(680, 0)">
+    <rect x="0"  y="209.7" width="20" height="70.3" rx="2" fill="#008f72"/>
+    <text x="10" y="205" text-anchor="middle" font-size="9" font-weight="700" fill="#006b55">.37</text>
+    <rect x="23" y="209.7" width="20" height="70.3" rx="2" fill="#68c7b3"/>
+    <text x="33" y="205" text-anchor="middle" font-size="9" fill="#2e7d6c">.37</text>
+    <rect x="46" y="213.5" width="20" height="66.5" rx="2" fill="#e06655"/>
+    <text x="56" y="209" text-anchor="middle" font-size="9" fill="#b83227">.35</text>
+    <rect x="69" y="213.5" width="20" height="66.5" rx="2" fill="#257de0"/>
+    <text x="79" y="209" text-anchor="middle" font-size="9" font-weight="700" fill="#1857a4">.35</text>
+    <text x="44.5" y="298" text-anchor="middle" font-size="10.5" font-weight="700" fill="#101418">BBH Track</text>
+    <text x="44.5" y="312" text-anchor="middle" font-size="9.5" fill="#55606b">chance .225</text>
+  </g>
+
+  <!-- Group 7: GSM8K CoT at K=8 (start x=798): v4b .95 (.945), v5_minimal .96 (.961) -->
+  <g transform="translate(798, 0)">
+    <rect x="14" y="100.5" width="24" height="179.5" rx="2" fill="#008f72"/>
+    <text x="26" y="96" text-anchor="middle" font-size="9" font-weight="700" fill="#006b55">.95</text>
+    <rect x="44" y="97.4"  width="24" height="182.6" rx="2" fill="#257de0"/>
+    <text x="56" y="93" text-anchor="middle" font-size="9" font-weight="700" fill="#1857a4">.96</text>
+    <text x="41" y="298" text-anchor="middle" font-size="10.5" font-weight="700" fill="#101418">GSM8K CoT</text>
+    <text x="41" y="312" text-anchor="middle" font-size="9.5" fill="#55606b">at K=8</text>
+  </g>
+</svg>

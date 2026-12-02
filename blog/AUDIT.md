@@ -10,7 +10,7 @@ Provenance map for rebuilding the blog post and tracing every number to its eval
 | Built standalone HTML page (GitHub Pages) | `blog/site/index.html` + `blog/site/figs/` |
 | Zero-dependency HTML builder | `blog/build_page.py` |
 | Figure script (reads result JSONs; writes every plotted value to `blog/figs/tables.md`) | `blog/figs.py` |
-| Figures (schematic SVG + 10 PNGs) | `blog/figs/fig0_arch.svg`, `blog/figs/fig1..fig10*.png` |
+| Figures (schematic SVGs + 10 PNGs) | `blog/figs/fig0_*.svg`, `blog/figs/fig1..fig10*.png`, `blog/figs/fig11_ablation.svg` |
 | Reproduction guide | `REPRODUCE.md` |
 | Literature & citation notes | `docs/related_work.md` |
 | Released adapter | [joseveda/Inkling-2-Mini-Loops](https://huggingface.co/joseveda/Inkling-2-Mini-Loops) (`adapter.safetensors` = `v4b` step 400, sha256 prefix `3c56bd199ae1028d`) |
@@ -55,6 +55,7 @@ python3 analyze_items.py                                       # flips / settled
 | Inside the loop | Pairwise `cos_end` matrices & relative state change `reldelta` | `dynamics_ckpt.py` → `results/dyn_{orig,var,inkblot,v4a400,v4b400}.json`; `fig8`, `fig7` |
 | What didn't work | Label-free halting (oracle +5–11 pts); `v4d` contraction ablation | `halting.py`, `bench_v4d_s0_400.json`, `hops_v4d200.json` |
 | Inference cost vs. loop count | Greedy decode ms/tok, tok/s, peak VRAM at `K = 1, 3, 4, 6, 8` (bs=1, 16) | `latency.py` → `results/latency_v4b.json` |
+| Ablation (`v4b` knockout & `v5_minimal`) | `v4b` full vs `no_mlp` vs `no_lora` vs `v5_minimal` (45.92M, `--adapter_dim 0 --lam 0.0 --arith_every 0`) on A40 | `compare_v5.py` → `results/ablate_knockout_v4b.json`, `results/{hops,bhops,bench,dyn,gen}_v5_minimal*.json`, `results/v5_minimal_vs_v4b.md`; `fig11_ablation.svg` |
 | Notes (precision) | Activation quantization (`NVFP4` / `MXFP8` emulation): `≤2.0` pts across all `K=1..8` for `v4b`, `≤3.0` pts for `orig K=3`, up to `5.25` pts off-depth `orig` | `bench.py --fast --actq` → `results/aq_*_{bf,aq}.json` |
 
 ## Methodological Caveats

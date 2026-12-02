@@ -128,7 +128,7 @@ However, `MAIN` inherited two regressions from its base and data mix: the variab
 
 ## Applying the recipe to Inkling-2-Mini
 
-To get a drop-in upgrade for the released `Inkling-2-Mini`, we applied the same 60.1M-parameter adapter directly to the released checkpoint for 400 steps on one A40 (~31 GB peak VRAM).
+To get a drop-in upgrade for the released `Inkling-2-Mini`, we applied the same 60.1M-parameter adapter directly to the released checkpoint for 400 steps on one A40 (33.1 GB peak VRAM, ~5.0 hours).
 
 ### Loss function, training recipe, and why each choice was made
 
@@ -162,7 +162,7 @@ None of these knobs are arbitrary. Each choice comes directly from an earlier fa
 | Trainable parameters | 60.08M fp32 (28.31M message gates + 0.11M query + 17.50M LoRA r=64 + 14.16M 256-d MLP) |
 | Optimizer & schedule | AdamW (`betas=(0.9, 0.95)`, `weight_decay=0.0`), cosine decay, 20-step warmup, grad clip `1.0` |
 | Learning rates | `1e-4` (message gates/query), `2e-4` (LoRA & bottleneck MLP) |
-| Training budget | 400 steps on 1× A40 (44 GB), ~31 GB peak VRAM, TBPTT = last 6 passes, uniform pass weights |
+| Training budget | 400 steps on 1× A40 (44 GB), 33.1 GB peak VRAM, TBPTT = last 6 passes, uniform pass weights |
 | Step cadence | 234 text/CoT steps (`1 × 1024` tok, 50% own CoT traces), 100 chain steps (`bs=6`), 66 arithmetic steps (`bs=32`) |
 
 ![Macro loop and dual training supervision](figs/fig0_arch.svg)
@@ -273,6 +273,33 @@ Viewed side by side, each of the four checkpoints lands in a distinct dynamical 
 
 This is the practical "so what" beyond Inkling-2-Mini itself. Stability and test-time compute scaling are separate problems: pretraining with random `K` on ordinary text (`varloop`) avoids the crash only by converging to a static pass-2 representation on a weaker base, while pass-alignment + RL (`Inkblot`) stabilizes CoT math without teaching passes 5+ to compute deeper steps. Retrofitting a 0.23% KL-anchored adapter with depth-aligned supervision onto a strong fixed-`K` checkpoint shows you don't need to retrain from scratch to turn a phase clock into a convergent iterative solver, and you don't have to sacrifice the flagship model's base capabilities to do it.
 
+## Ablation: how much of the recipe is actually needed?
+
+Because `v4b` accumulated pieces across earlier experiments (the custom parallel bottleneck MLP, the monotonicity hinge, and the separate no-CoT arithmetic stream), we ran two follow-up checks on the same A40 setup to separate what is load-bearing from what is optional:
+
+1. **Inference knockout on trained `v4b`.** Keeping the 28.4M message gates intact, we zeroed out either the 14.2M parallel MLP (`no_mlp`) or the 17.5M attention LoRA (`no_lora`) at test time.
+2. **A stripped-down training run (`v5_minimal`, 45.9M params, 24% smaller).** We trained from scratch for 400 steps removing all three legacy pieces at once (`--adapter_dim 0`, `--lam 0.0`, `--arith_every 0`), leaving only message gates + standard rank-64 attention LoRA, plain `0.3 CE + 0.7 KL`, and two data streams (text/CoT replay + depth-aligned chains).
+
+| benchmark (best acc across K) | `v4b` full (60.1M) | `v4b` `no_mlp` (knockout) | `v4b` `no_lora` (knockout) | `v5_minimal` (45.9M, trained) |
+|---|---|---|---|---|
+| 16-hop chains (A40) | .93 | .95 | .78 | .90 |
+| 24-hop chains (A40) | .88 | .78 | **.47** | .76 |
+| 32-hop chains (A40) | .63 | .60 | **.32** | .64 |
+| BBH Boolean expressions | .81 (K=12) | .78 (K=10) | .79 (K=8) | .78 (K=8; .74 at K=12) |
+| BBH Logical deduction | .82 | .81 | .79 | .79 |
+| BBH Object tracking | .37 | .37 | .35 | .35 |
+| MuSiQue (strict EM) | .52 | n/a | n/a | .52 |
+| MMLU / ARC / HellaSwag (`--fast`) | .80 / .95 / .72 | n/a | n/a | .81 / .95 / .72 |
+| CoT GSM8K (`K=3 / 4 / 6 / 8`) | 96 / 96 / 96 / 95% | n/a | n/a | **95 / 96 / 96 / 96%** |
+
+![Ablation: inference knockout on v4b vs. v5_minimal](figs/fig11_ablation.svg)
+*Component ablation on identical A40 evaluation runs. Zeroing attention LoRA (`no_lora`, red) breaks deep 24–32 hop chains, whereas zeroing the parallel bottleneck MLP (`no_mlp`, light green) or training `v5_minimal` without the MLP, hinge, or arithmetic stream (blue) preserves nearly the entire capability profile.*
+
+Two conclusions fall out cleanly:
+
+- **Attention LoRA is the primary engine of deep multi-hop chasing.** Knocking out LoRA at inference time drops `v4b` from `.88` to `.47` on 24-hop chains and from `.63` to `.32` (near chance) on 32-hop chains, whereas knocking out the parallel bottleneck MLP leaves 16-hop (`.95`) and 32-hop (`.60`) accuracy intact and costs only 10 points on 24 hops.
+- **Most of the recipe simplifies away cleanly.** Dropping the custom bottleneck MLP hook, the monotonicity hinge, and the arithmetic stream all at once (`v5_minimal`) matches `v4b` on MMLU/ARC/HellaSwag (`.81 / .95 / .72`), MuSiQue (`.52`), CoT GSM8K (`96%` flat through `K=8` at 187–210 tokens), 32-hop chains (`.64`), and internal convergence dynamics (`cos(h_p, h_{p-1}) = 0.998` by pass 11). The extra pieces in `v4b` are not useless, as they buy a small margin on 24-hop OOD chains (`.88` vs. `.76`) and keep BBH Boolean expressions rising monotonically to `K=12` (`.81` vs. peaking at `.78` at `K=8`), but the core mechanism is just **message gates + attention LoRA + variable-depth KL anchoring + depth-aligned chains + own-CoT replay**.
+
 ## What didn't work
 
 - **Label-free adaptive halting.** Because different items peak at different `K`, we tested zero-shot stopping rules (prediction unchanged for 2 passes [28]; max-probability confidence thresholds [26, 27]) and majority voting across passes. Stability-2 saves ~1 pass at roughly matched accuracy, and majority vote lands within ±3 points of the best fixed `K`, but no heuristic beat picking a fixed `K`. An oracle per-item depth selector gains 5–11 points, confirming that useful per-item variance exists, though extracting it requires a learned halting head rather than output-confidence proxies.
@@ -296,7 +323,7 @@ Doubling loops from `K=3` to `K=6` costs ~1.8× wall-clock time and adds ~0.7 GB
 ## Takeaways
 
 1. **Fixed-`K` training learns a phase clock, not a fixed point.** Both Inkling-2-Mini and LoopRes-Qwen3-1.7B collapse immediately off their trained depth. Sampling `K` during post-training unwinds the cycle in ~50–300 steps.
-2. **Stability and depth scaling are separate objectives.** Updating routing weights alone fixes the cycle (and FP-Solve + RL fixes CoT math), but making extra passes solve harder serial problems required trainable computation inside the core (attention LoRA + parallel MLP) paired with depth-aligned supervision.
+2. **Stability and depth scaling are separate objectives.** Updating routing weights alone fixes the cycle (and FP-Solve + RL fixes CoT math), but making extra passes solve harder serial problems required trainable attention LoRA inside the core paired with depth-aligned supervision (our `v5_minimal` ablation confirms the parallel MLP, monotonicity hinge, and arithmetic stream are secondary).
 3. **Anchor to the base model and replay its own CoT.** Moving from the variable-loop sibling to `Inkling-2-Mini` with `0.7·KL` anchoring from pass 3 recovered HellaSwag, and mixing 50% self-generated `K=3` CoT traces prevented the terse-solution length collapse seen in `MAIN` and the no-trace ablation.
 4. **Watch the noise floor.** Across seeds (`MAIN` seed 0 vs. seed 1), benchmark scores shifted up to 6–7 points, and even changing batch size on the fast expert path flips 2–4% of individual MC answers. What robustly survives is qualitative: no period-3 collapse, intact CoT to `K=8`, ~3–4 hops/pass scaling on chains, and monotonic gains on BBH Boolean expressions.
 
