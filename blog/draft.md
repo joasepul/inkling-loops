@@ -1,20 +1,26 @@
 ---
 layout: post
-title: "Each loop is a hop: why Inkling-2-Mini breaks at four loops, and how we fixed it"
+title: "Reasoning, Loops, & fixing Inkling-2-Mini"
 date: 2026-12-01
 description: "Diagnosing the period-3 limit cycle in Inkling-2-Mini (and LoopRes-Qwen3-1.7B), and a 60M-parameter adapter that turns extra loop passes into depth-scalable multi-hop reasoning."
 ---
 
-Inkling-2-Mini [1] is an open-weight looped MoE model (26.4B total / ~3.4B active parameters per token; 24 layers, 128 experts with top-8 routing). Layers 0–5 run once as a prelude, layers 6–17 run **three times** with learned cross-pass message gates carrying state between passes, and layers 18–23 decode the output. Like other recurrent-depth transformers [2, 3, 4], the architecture suggests an obvious inference-time lever: increase the loop count `K` at test time to buy more serial computation per token.
+**TLDR:** Increasing Inkling-2-Mini's loop count from `K=3` to `K=4` breaks the model (WikiText-103 ppl `7.6 → 11.6`, CoT GSM8K `95% → 5%`). We diagnose the cause, replicate it on LoopRes-Qwen3-1.7B, and release a small adapter (0.23% of weights) that restores stability and turns extra loops into ~3–4 hops of serial reasoning per pass.
 
-In practice, changing `K` from 3 to 4 breaks the model. Perplexity spikes, chain-of-thought math collapses into repetition, and multi-hop accuracy drops below chance. Below we show why this happens: fixed-depth training induces a **period-3 limit cycle** rather than a fixed point (a failure we also replicate on LoopRes-Qwen3-1.7B [10]). We also show why Thinking Machines' own variable-loop sibling [8] only solves half the problem: it stops the crash by collapsing into a lazy fixed point on a weaker base (−5 MMLU, −7.5 HellaSwag, stuck at 2-hop chains). We release a 240 MB adapter (60.1M trainable parameters, 0.23% of total weights, 400 steps on one A40) that retrofits depth scaling directly onto flagship `Inkling-2-Mini`: it removes the cycle, preserves `K=3` benchmarks and full-length CoT across `K=3..8`, and turns extra loops into ~3–4 hops of serial composition per pass.
+1. **Fixed-`K` training learns a `K`-step phase clock, not a fixed point.** Both Inkling-2-Mini and LoopRes-Qwen3-1.7B collapse immediately off `K=3`; sampling `K` during post-training unwinds the cycle in ~50–300 steps.
+2. **Stability and depth scaling are separate objectives.** Routing-only updates or random-`K` pretraining on ordinary text stop the crash via a flat fixed point, and FP-Solve + RL stabilizes CoT math without making passes 5+ compute deeper steps. Scaling serial depth required trainable attention plus depth-aligned supervision.
+3. **Anchor to the base model and replay its own CoT.** Dominant `0.7·KL` anchoring to `Inkling-2-Mini`'s `K=3` logits from pass 3 onward kept standard benchmarks intact, and mixing 50% self-generated `K=3` CoT traces prevented reasoning-length collapse. This keeps the fix a lightweight post-training intervention that stays close to the original model's logits.
+
+## Intro
+
+Inkling-2-Mini [1] is an open-weight looped MoE model (26.4B total / ~3.4B active parameters per token; 24 layers, 128 experts with top-8 routing) released by Thinking Machine Labs. Layers 0–5 run once as a prelude, layers 6–17 run **three loops**, and layers 18–23 decode the output. Like other recurrent-depth transformers [2, 3, 4], the architecture suggests an obvious inference-time lever: increase the loop count `K` at test time to buy more serial computation per token.
+
+We find that in practice, changing `K` from 3 to 4 breaks the model. Perplexity spikes, chain-of-thought math collapses into repetition, and multi-hop accuracy drops below chance. Below we dig into why this happens: fixed-depth training induces a **period-3 limit cycle** (a failure we also replicate on LoopRes-Qwen3-1.7B [10]). We also show why Thinking Machines' own variable-loop sibling [8] only solves half the problem: it stops the crash by collapsing into a lazy fixed point on a weaker base (−5 MMLU, −7.5 HellaSwag, stuck at 2-hop chains). We release a 240 MB adapter (60.1M trainable parameters, 0.23% of total weights) that retrofits depth scaling directly onto `Inkling-2-Mini`: removing the cycle, preserving the default `K=3` benchmarks and full-length CoT across `K=3..8`, and turns extra loops into extra preformance, enabling a new form of test time scaling on this model.
 
 ![Inkling-2-Mini looped MoE architecture](figs/fig0_inkling_arch.svg)
 *Inkling-2-Mini's looped MoE architecture (top) and unrolled per-token forward pass (bottom). Running layers 6–17 three times yields 48 effective layers from 24 physical layers; pushing K from 3 to 4 resets the internal state and collapses generation.*
 
-*Setup note: greedy decoding throughout; single seed for the released adapter unless noted; expert weights are dequantized to bf16 with bf16 activations (activation-quantization parity is checked in Notes). Every number traces to a result file in the research log.*
-
-## Three loops good, four loops broken
+## Why 4 loops breaks
 
 Evaluating the released checkpoint on WikiText-103 [5] (12 × 1024 test tokens) across `K = 1..10` produces a period-3 sawtooth rather than monotonic degradation:
 
@@ -24,19 +30,19 @@ Evaluating the released checkpoint on WikiText-103 [5] (12 × 1024 test tokens) 
 
 Perplexity jumps at `K=4`, recovers nearly to baseline at `K=6`, spikes again at `K=7`, and recovers again at `K=9`.
 
-## What each loop computes: roughly one hop
+## Loops & Reasoning Hops
 
-To isolate serial reasoning depth from retrieval and phrasing, we use shuffled variable-binding chains:
+To isolate serial reasoning depth, we use simpple shuffled variable-binding chains:
 
 ```
-qe = 47
-zt = qe
-ab = 83
+A = 47
+B = A
+C = B
 ...
-What is the value of zt? Reply with only the number.
+What is the value of C? Reply with only the number.
 ```
 
-A chain of length `n` requires `n` sequential pointer lookups. Each prompt mixes one target chain with three length-matched distractor chains and shuffles all lines so position carries no signal. With no scratchpad tokens allowed, all `n` hops must happen inside the forward pass; guessing uniformly among the four literals in the prompt scores ~0.25.
+A chain of length `n` requires `n` sequential pointer lookups. Each prompt mixes one target chain with three length-matched distractor chains and shuffles all lines so position carries no signal.
 
 On the unmodified model (200 problems per cell):
 
@@ -50,9 +56,7 @@ On the unmodified model (200 problems per cell):
 
 At `K=1` the model barely clears chance on 1-hop chains. At `K=2` it solves 1–2 hops; at `K=3` it solves 3 hops reliably and reaches 61% on 4 hops. Up to the trained depth, each loop extends the solvable frontier by roughly one serial step, matching the algorithmic regime analyzed in looped-transformer theory [6, 7].
 
-Because pass `p` does not condition on future passes, reading out through the coda after every pass inside a single `K=9` forward pass is exact (verified to `0.0000` max logit difference against separate runs). Each row in the table is one forward trajectory observed step by step.
-
-## Past three loops: a period-3 limit cycle
+## Past 3 loops on Inkling-2-mini
 
 Extending the same trajectory to `K = 4..9`:
 
@@ -71,7 +75,7 @@ The internal dynamics explain why. Measuring end-of-core hidden states on WikiTe
 - **Message gates close every third pass.** The cross-pass message-to-residual norm ratio `|msg|/|kept|` drops from `~1.0` on passes 2–3 to `0.58` on passes 4, 7, and 10.
 - **No convergence.** Relative state change `‖h_{p+1} − h_p‖ / ‖h_p‖` stays above `1.1` on two of every three passes.
 
-Instead of refining toward a fixed point, the loop learned a three-beat clock.
+Instead of refining toward a fixed point, the loop learned a three cycle clock.
 
 ![Original Inkling-2-Mini on variable chains](figs/fig1_orig_hops.png)
 *Original Inkling-2-Mini on variable-binding chains (200 problems/cell). Each pass adds ~1 hop up to K=3; K=4 collapses across all depths, with partial recovery at K=6 and K=9.*
@@ -82,7 +86,7 @@ Inkling-2-Mini was trained exclusively at `K=3`. With no pass-index input and no
 
 Thinking Machines also released a variable-loop research checkpoint (`TML-d24-varloop-research` [8]), trained with `K ∈ [1, 5]`. Its dynamics confirm the mechanism: consecutive-pass cosine similarity reaches `0.998` and WikiText-103 perplexity stays flat (`7.70–7.78`) out to `K=10`, the path-independent fixed-point regime Anil et al. [9] link to depth extrapolation. However, stability alone yields flat compute: on variable chains, the variable-loop sibling solves 1 hop from `K=2`, plateaus at `.56` on 2 hops, and stays near zero on `n ≥ 4` regardless of `K`.
 
-This failure is not specific to Inkling. **LoopRes** [10] retrofits Qwen3-1.7B [11] into a looped transformer using per-step attention-residual keys, trained at a fixed 3 steps with cross-entropy on the final step only. Running the released `LoopRes-Qwen3-1.7B` checkpoint unmodified at `K ≠ 3` requires a rule for missing per-step keys beyond step 3; we tested both clamping to step 3's keys (`clamp`) and cycling through steps 1–3 (`cycle`). Under both rules, NLL on 48 of its own SFT training conversations is sharply lowest at `K=3` (`0.294`) and degrades on either side (`0.333` at `K=4`, `0.901` at `K=6`, `1.469` at `K=8` under `clamp`; `0.310 / 0.702 / 0.591 / 0.893` under `cycle`).
+This failure is not specific to Inkling, we observe the same thing on other looping models. **LoopRes** [10] retrofits Qwen3-1.7B [11] into a looped transformer using per-step attention-residual keys, trained at a fixed 3 steps with cross-entropy on the final step only. Running the released `LoopRes-Qwen3-1.7B` checkpoint unmodified at `K ≠ 3` requires a rule for missing per-step keys beyond step 3; we tested both clamping to step 3's keys (`clamp`) and cycling through steps 1–3 (`cycle`). Under both rules, NLL on 48 of its own SFT training conversations is sharply lowest at `K=3` (`0.294`) and degrades on either side (`0.333` at `K=4`, `0.901` at `K=6`, `1.469` at `K=8` under `clamp`; `0.310 / 0.702 / 0.591 / 0.893` under `cycle`).
 
 On GSM8K [12] with CoT [13] (`n=50`, greedy, 4096-token budget, `clamp`), strict accuracy (counting only generations that close `</think>`) drops from **72%** at `K=3` to **64%** at `K=4`, **8%** at `K=5`, and **0%** at `K=6` (lenient scoring that falls back to the last number inside truncated thinking gives `76% / 68% / 14% / 0%`). At `K=5`, only 8% of generations close `</think>` (vs. 72% at `K=3`); the rest enter fluent verification loops (`"So, the answer is 120,000. So, the answer is 120,000. ..."`), mirroring Inkling's `K=4` failure.
 
@@ -91,7 +95,7 @@ On GSM8K [12] with CoT [13] (`n=50`, greedy, 4096-token budget, `clamp`), strict
 
 The real target is therefore twofold: eliminate the cycle *and* ensure extra passes do useful work on deeper problems while remaining harmless on shallow ones.
 
-## Unwinding the cycle is easy; making depth useful is harder
+## Fixing the Cycle ≠ Extra Loops Helping
 
 Our first experiment trained only the 28.4M cross-pass routing weights (the 48 message gates plus the cross-pass message query, about 0.11% of total weights / 0.8% of active weights) on WikiText-103 with a random loop count `P ~ U[4, 8]`, applying per-pass cross-entropy plus KL divergence [14, 15] to the frozen original model at `K=3`. The period-3 cycle vanished within **50 steps**, and by 300 steps perplexity was flat from `K=2` to `K=10` (`8.05 → 7.74 → 7.82`).
 
@@ -111,7 +115,7 @@ To make accuracy climb with `K`, we changed three pieces:
 ![Where the 60.1M adapter slots inside one looped layer](figs/fig0_adapter_layer.svg)
 *Inside one looped decoder layer (layers 6–17). Frozen base weights (99.77%, blue) stay untouched; the 60.1M trainable adapter (green) consists of full-weight cross-pass message gates, rank-64 attention LoRA, and a parallel 256-dim bottleneck MLP hooked alongside the sparse MoE FFN.*
 
-Starting first from the variable-loop sibling (our sibling-based prototype, trained for 400 steps), accuracy rises with `K` and extrapolates well past the `n ≤ 12` training cap (100 problems/cell):
+We first tried this recipe on the variable-loop research checkpoint (which already settles down), training for 400 steps:
 
 | hops n | K=1 | 2 | 3 | 4 | 6 | 8 | 12 | 16 | 20 |
 |---|---|---|---|---|---|---|---|---|---|
@@ -124,15 +128,15 @@ The saturation pass scales cleanly with chain length at roughly **3–4 hops per
 
 Two matched controls isolate the role of variable-depth looping. With identical trainable parameters and data, a `K=1` student saturates at `n=6` (`.93`; dropping to `.60` at `n=8` and `.37` at `n=12`), while a fixed `K=3` control reaches `n=12` (`.77`) but collapses at `K=4` (`.57` on `n=8`, WikiText ppl `11.55`).
 
-However, this sibling-based prototype inherited two regressions from its base and data mix: the variable-loop sibling already trailed Inkling-2-Mini by ~5–7 points on HellaSwag (`.667` vs. `.720`; prototype `.645`), and training on terse GSM8K human reference solutions (~70 tokens) truncated CoT outputs from ~200 to ~70 tokens (dropping GSM8K CoT accuracy to `77–82%`). A second random seed also shifted single-task scores by up to 6–7 points (e.g., CLUTRR K=3 `.243` vs. `.313`), setting our noise floor.
+However, this first attempt inherited two regressions from its base and data mix: the variable-loop checkpoint already trailed Inkling-2-Mini by ~5–7 points on HellaSwag (`.667` vs. `.720`; our first attempt `.645`), and training on terse GSM8K human reference solutions (~70 tokens) truncated CoT outputs from ~200 to ~70 tokens (dropping GSM8K CoT accuracy to `77–82%`). A second random seed also shifted single-task scores by up to 6–7 points (e.g., CLUTRR K=3 `.243` vs. `.313`), setting our noise floor.
 
 ## Applying the recipe to Inkling-2-Mini
 
-To get a drop-in upgrade for the released `Inkling-2-Mini`, we applied the same 60.1M-parameter adapter directly to the released checkpoint for 400 steps on one A40 (33.1 GB peak VRAM, ~5.0 hours).
+To get a drop-in for `Inkling-2-Mini`, we applied the same 60.1M-parameter adapter directly to the released checkpoint.
 
-### Loss function, training recipe, and why each choice was made
+### Training Recipe
 
-Each step runs `P` passes through the looped core, backpropagating only through the last 6 passes (TBPTT), and reads out logits through the frozen coda at a supervised pass set `R` (intersected with `{p > P - 6}` so every supervised pass receives gradients):
+Each step runs `P` passes through the looped core, backpropagating only through the last 6 passes (TBPTT), and reads out logits at a supervised pass set `R` (intersected with `{p > P - 6}` so every supervised pass receives gradients):
 
 ```
 Text / CoT steps (234 of 400 steps; P ~ U[3, 8]; R = {3, ..., P}):
@@ -148,14 +152,12 @@ Monotonicity hinge (weight 1.0, applied on all steps):
   L_hinge = sum_{p, p+1 in R} ReLU(CE_{p+1} - CE_p)
 ```
 
-None of these knobs are arbitrary. Each choice comes directly from an earlier failure mode or an architectural constraint of Inkling-2-Mini:
-
-- **Why these three trainable modules (and two learning rates)?** Our routing-only runs showed that the period-3 clock lives in the 28.4M cross-pass message gates, but updating routing weights alone produces flat accuracy across `K`. Rank-64 attention LoRA gives the loop trainable pointer-chasing attention capacity. Because layers 6–17 have no dense MLP (all FFN weights sit inside 128 packed NVFP4 experts), a parallel 256-dim bottleneck MLP restores dense per-pass FFN compute without touching the quantized experts. Message gates train at a conservative `1e-4` LR because they are pretrained weights carrying `K=3` behavior; the zero-initialized LoRA and MLP adapters train from scratch at `2e-4`.
-- **Why supervise only from pass 3 onward (leaving passes 1 and 2 unconstrained)?** In the original model, passes 1 and 2 are intermediate working states (`cos(h_1, h_3) = 0.06`; WikiText ppl `18.3` and `13.6`). Supervising from pass 1 forces the model to compress answers into early passes, producing a flat pass-2 fixed point like the variable-loop sibling. Leaving passes 1 and 2 unconstrained preserves Inkling's native 3-pass ramp-up and only enforces stability from pass 3 onward.
-- **Why `0.3 CE + 0.7 KL` instead of CE-only?** Our CE-only prototype drifted from the base distribution on HellaSwag and style. Making KL to the original `K=3` output dominant (`0.7`) on every pass `p >= 3` anchors `K=3..8` to what `Inkling-2-Mini` already knows, while `0.3 CE` still lets the model fit the replay mix and CoT traces. Computing the KL teacher needs no second model in memory: under `no_grad`, we simply disable the LoRA and MLP branches and temporarily swap in the original 28.4M gate weights.
+- **Why these three trainable modules** Our routing-only runs showed that the period-3 clock lives in the 28.4M cross-pass message gates, but updating routing weights alone produces flat accuracy across `K`. Rank-64 attention LoRA gives the loop trainable pointer-chasing attention capacity. Because layers 6–17 have no dense MLP (all FFN weights sit inside 128 packed NVFP4 experts), a parallel 256-dim bottleneck MLP restores dense per-pass FFN compute without touching the quantized experts. Message gates train at a conservative `1e-4` LR because they are pretrained weights carrying `K=3` behavior; the zero-initialized LoRA and MLP adapters train from scratch at `2e-4`.
+- **Why supervise only from pass 3 onward?** In the original model, passes 1 and 2 are intermediate working states (`cos(h_1, h_3) = 0.06`; WikiText ppl `18.3` and `13.6`). Supervising from pass 1 forces the model to compress answers into early passes, producing a flat pass-2 fixed point like the variable-loop sibling. Leaving passes 1 and 2 unconstrained preserves Inkling's native 3-pass ramp-up and only enforces stability from pass 3 onward.
+- **Why `0.3 CE + 0.7 KL` instead of CE-only?** Our CE-only first attempt drifted from the base distribution on HellaSwag and style. Making KL to the original `K=3` output dominant (`0.7`) on every pass `p >= 3` anchors `K=3..8` to what `Inkling-2-Mini` already knows, while `0.3 CE` still lets the model fit the replay mix and CoT traces. Computing the KL teacher needs no second model in memory: under `no_grad`, we simply disable the LoRA and MLP branches and temporarily swap in the original 28.4M gate weights.
 - **Why `P ~ U[3, 8]` on text, `P = n + U{0, 1, 2}` on chains, and 6-pass TBPTT?** Combining the KL teacher forward pass with deeper unrolls (`P <= 16` and `n <= 32`) ran out of memory on a 44 GB A40 in an earlier deeper-unroll attempt. Capping text depth at `U[3, 8]` and truncating gradients to the last 6 passes keeps peak memory at 33.1 GB while covering the practical inference range (`K = 3..8`), and depth-aligned chains still exercise unrolls up to `P = 14`. Supervising chains from pass `n` through `n + {0, 1, 2}` gives an explicit timing signal ("solve `n` hops by pass `n`, then hold for extra passes") that plain variable-`K` training lacks.
 - **Why uniform pass weights and the monotonicity hinge?** Weighting early passes more heavily (as in our first routing-only run) prioritizes shallow passes over late-pass stability. Uniform weights treat every pass in `R` equally, and `ReLU(CE_{p+1} - CE_p)` directly penalizes any pass whose loss rises above the previous pass without over-damping useful state updates (unlike the explicit state-contraction penalty discussed below).
-- **Why mix chains (every 4th), arithmetic (every 6th), and 50% own `K=3` CoT traces for 400 steps?** Text-only fine-tuning degrades skills absent from the training mix (no-CoT arithmetic fell ~30 points in our first routing-only run even as perplexity improved). Mixing arithmetic every 6th step (batch size 32) keeps it flat across `K`; chains every 4th step (batch size 6, bounded by fp32 200k-vocab logit memory on A40) teach serial depth; and the remaining 234 text steps prevent forgetting. (Because multiples of 6 are always even and `step - 1` divisible by 4 is always odd, chain and arithmetic steps never collide.) Half of the text steps pack the base model's own correct `K=3` CoT solutions (1,500 GSM8K train + 500 MATH L1–3) specifically to counter the terse-reference CoT shortening seen in the sibling prototype (~70 tokens) and our no-CoT-trace ablation (153→100 tokens). We stop at 400 steps because the cycle unwinds in ~50 steps and chain extrapolation saturates between steps 200 and 400.
+- **Why mix chains (every 4th), arithmetic (every 6th), and 50% own `K=3` CoT traces for 400 steps?** Text-only fine-tuning degrades skills absent from the training mix (no-CoT arithmetic fell ~30 points in our first routing-only run even as perplexity improved). Mixing arithmetic every 6th step (batch size 32) keeps it flat across `K`; chains every 4th step (batch size 6, bounded by fp32 200k-vocab logit memory on A40) teach serial depth; and the remaining 234 text steps prevent forgetting. (Because multiples of 6 are always even and `step - 1` divisible by 4 is always odd, chain and arithmetic steps never collide.) Half of the text steps pack the base model's own correct `K=3` CoT solutions (1,500 GSM8K train + 500 MATH L1–3) specifically to counter the terse-reference CoT shortening seen in our first attempt (~70 tokens) and our no-CoT-trace ablation (153→100 tokens). We stop at 400 steps because the cycle unwinds in ~50 steps and chain extrapolation saturates between steps 200 and 400.
 
 | Setting | Value (released adapter) |
 |---|---|
@@ -204,7 +206,7 @@ On 128 GSM8K test problems with greedy CoT decoding:
 At `K=4`, the original model enters repetition loops on 91% of problems (mean length 1,410 tokens). The released adapter maintains `95–96%` accuracy and full ~185–207 token reasoning chains across `K = 3..8`, whereas omitting self-generated CoT traces causes reasoning to shorten (`153 → 100` tokens) and accuracy to dip slightly (`96% → 92%`).
 
 ![GSM8K CoT accuracy and answer length](figs/fig2_cot_gsm8k.png)
-*GSM8K CoT (n=128, greedy). Left: accuracy vs. loops. Right: mean generated tokens (log scale), separating original's K=4 repetition blowup (1,410 tok), the sibling prototype's terse-data truncation (~70 tok), the no-trace ablation's shortening (153→100 tok), and the released adapter's stable ~200-token CoT.*
+*GSM8K CoT (n=128, greedy). Left: accuracy vs. loops. Right: mean generated tokens (log scale), separating original's K=4 repetition blowup (1,410 tok), our first attempt's terse-data truncation (~70 tok), the no-trace ablation's shortening (153→100 tok), and the released adapter's stable ~200-token CoT.*
 
 **Inkblot-2-mini** [22] is an independent community fix that applies a closed-form null-space Cholesky solve (FP-Solve) on 168 loop-control tensors to align pass 4 to pass 3, followed by GSPO [23] RL on math over 326 control tensors. On CoT GSM8K, Inkblot matches our model all the way to `K=8` (`95 / 97 / 93 / 94 / 93%` at `K = 3/4/5/6/8`, mean 182 tokens at `K=8`). The two methods diverge cleanly on non-CoT multi-step tasks and pointer chains: Inkblot stabilizes `K=4` (3-hop chains `.93 → .89`), then degrades from `K=5` onward (down to `.40` by `K=10`) and never solves chains beyond ~4 hops. Repairing the pass-3→4 handoff suffices for CoT stability; depth-aligned supervision with added loop capacity is what makes passes 5+ compute additional steps.
 
@@ -258,7 +260,7 @@ Plotting the full pass × pass cosine similarity matrix of end-of-core hidden st
 
 Because passes 1 and 2 were left unconstrained during training, the released adapter retains the original's pass-2→3 feature jump (relative change `1.16`), continues making substantive updates through passes 4–8 (`0.41 → 0.06`, matching where long-chain accuracy rises), and then settles (`cos(h_p, h_{p+1}) = 0.998` by pass 10). By contrast, Inkblot settles partway and keeps drifting (relative change `~0.11–0.14` at `K=8..12`), matching its slow non-CoT decay.
 
-## Putting it together: why not just use the variable-loop sibling or Inkblot?
+## Why all of this?
 
 Viewed side by side, each of the four checkpoints lands in a distinct dynamical and capability regime:
 
@@ -322,16 +324,10 @@ Doubling loops from `K=3` to `K=6` costs ~1.8× wall-clock time and adds ~0.7 GB
 
 ## Takeaways
 
-1. **Fixed-`K` training learns a phase clock, not a fixed point.** Both Inkling-2-Mini and LoopRes-Qwen3-1.7B collapse immediately off their trained depth. Sampling `K` during post-training unwinds the cycle in ~50–300 steps.
+1. **Fixed-`K` training learns a k phase clock, not a fixed point.** Both Inkling-2-Mini and LoopRes-Qwen3-1.7B collapse immediately off their trained depth. Sampling `K` during post-training unwinds the cycle in ~50–300 steps.
 2. **Stability and depth scaling are separate objectives.** Updating routing weights alone fixes the cycle (and FP-Solve + RL fixes CoT math), but making extra passes solve harder serial problems required trainable attention LoRA inside the core paired with depth-aligned supervision (our minimal-recipe ablation confirms the parallel MLP, monotonicity hinge, and arithmetic stream are secondary).
-3. **Anchor to the base model and replay its own CoT.** Moving from the variable-loop sibling to `Inkling-2-Mini` with `0.7·KL` anchoring from pass 3 recovered HellaSwag, and mixing 50% self-generated `K=3` CoT traces prevented the terse-solution length collapse seen in the sibling prototype and the no-trace ablation.
-4. **Watch the noise floor.** Across random seeds on our sibling prototype, benchmark scores shifted up to 6–7 points, and even changing batch size on the fast expert path flips 2–4% of individual MC answers. What robustly survives is qualitative: no period-3 collapse, intact CoT to `K=8`, ~3–4 hops/pass scaling on chains, and monotonic gains on BBH Boolean expressions.
+3. **Anchor to the base model and replay its own CoT.** Moving from the variable-loop checkpoint to `Inkling-2-Mini` with `0.7·KL` anchoring from pass 3 recovered HellaSwag, and mixing 50% self-generated `K=3` CoT traces prevented the terse-solution length collapse seen in our first attempt and the no-trace ablation. This bounds it as essentially a post-training technique where we don't deviate to far from the original model's logits.
 
-## Notes
-
-**Activation quantization.** Inkling-2-Mini ships NVFP4 expert weights in layers 0–19 and MXFP8 [29] in layers 20–23, and its quantization config specifies matching activation quantization (`W4A4` / `W8A8`). Our training and main evals dequantize weights and keep activations in bf16 (`W4A16`). Emulating the specified per-token NVFP4 (block 16, e4m3, `fouroversix_mae`) and MXFP8 (block 32, ue8m0) activation rounding moved every score of the released adapter across `K=1..8` by ≤2.0 points and every original `K=3` score by ≤3.0 points (off-depth original cells shifted up to 5.25 points, e.g. HellaSwag at `K=4`, while the `K=4` collapse persisted and the fixed model remained flat).
-
-**Weights & code.** The 240 MB adapter (`adapter.safetensors`) and a standalone inference script are on Hugging Face at [joseveda/Inkling-2-Mini-Loops](https://huggingface.co/joseveda/Inkling-2-Mini-Loops).
 
 ## References
 
