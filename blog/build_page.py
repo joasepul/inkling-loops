@@ -270,7 +270,7 @@ def main():
 
     esc_title = html_mod.escape(title, quote=True)
     esc_desc = html_mod.escape(desc, quote=True)
-    og_image = f"{base_url}/figs/fig9_hops_before_after.png" if base_url else "figs/fig9_hops_before_after.png"
+    og_image = f"{base_url}/figs/og_card.png" if base_url else "figs/og_card.png"
     canonical_tags = (
         f'<link rel="canonical" href="{html_mod.escape(base_url, quote=True)}/">\n'
         f'<meta property="og:url" content="{html_mod.escape(base_url, quote=True)}/">\n'
@@ -294,6 +294,8 @@ def main():
 <meta property="og:title" content="{esc_title}">
 <meta property="og:description" content="{esc_desc}">
 <meta property="og:image" content="{html_mod.escape(og_image, quote=True)}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{esc_title}">
 <meta name="twitter:description" content="{esc_desc}">
