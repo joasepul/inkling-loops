@@ -2,22 +2,22 @@
   <rect width="920" height="330" fill="#ffffff"/>
 
   <!-- Title -->
-  <text x="20" y="26" font-size="13" font-weight="800" fill="#101418">Ablation: inference knockout on v4b vs. stripped-down training (v5_minimal)</text>
+  <text x="20" y="26" font-size="13" font-weight="800" fill="#101418">Ablation: inference knockout on released adapter vs. minimal training recipe</text>
   <text x="20" y="44" font-size="10.5" fill="#55606b">Best accuracy across K on identical A40 evaluation runs (chains: 100/cell, K=1..16; BBH: K=1..12; GSM8K CoT: n=128 at K=8)</text>
 
   <!-- Legend -->
   <g transform="translate(20, 58)">
     <rect x="0" y="0" width="12" height="12" rx="2" fill="#008f72"/>
-    <text x="17" y="10" font-size="10.5" font-weight="700" fill="#101418">v4b full (60.1M)</text>
+    <text x="17" y="10" font-size="10.5" font-weight="700" fill="#101418">Released adapter (60.1M)</text>
 
-    <rect x="148" y="0" width="12" height="12" rx="2" fill="#68c7b3"/>
-    <text x="165" y="10" font-size="10.5" fill="#101418">v4b no_mlp (knockout)</text>
+    <rect x="172" y="0" width="12" height="12" rx="2" fill="#68c7b3"/>
+    <text x="189" y="10" font-size="10.5" fill="#101418">Without MLP (knockout)</text>
 
-    <rect x="330" y="0" width="12" height="12" rx="2" fill="#e06655"/>
-    <text x="347" y="10" font-size="10.5" fill="#101418">v4b no_lora (knockout)</text>
+    <rect x="345" y="0" width="12" height="12" rx="2" fill="#e06655"/>
+    <text x="362" y="10" font-size="10.5" fill="#101418">Without LoRA (knockout)</text>
 
-    <rect x="515" y="0" width="12" height="12" rx="2" fill="#257de0"/>
-    <text x="532" y="10" font-size="10.5" font-weight="700" fill="#101418">v5_minimal trained (45.9M: no MLP, no hinge, no arith)</text>
+    <rect x="524" y="0" width="12" height="12" rx="2" fill="#257de0"/>
+    <text x="541" y="10" font-size="10.5" font-weight="700" fill="#101418">Minimal recipe trained (45.9M: no MLP, hinge, or arith)</text>
   </g>
 
   <!-- Plot area: x=62..900, y=90..280 (height=190 -> 1.0 = y=90, 0.0 = y=280) -->

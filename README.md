@@ -10,7 +10,7 @@ The cause is a **period-3 limit cycle** induced by fixed-`K=3` training (a failu
 
 ## Headline Comparison
 
-| | Inkling-2-Mini (orig) | `varloop` sibling | Inkblot-2-mini | **Fixed model (`v4b`)** |
+| | Inkling-2-Mini (original) | Variable-loop sibling | Inkblot-2-mini | **Fixed model (released)** |
 |---|---|---|---|---|
 | **Loop dynamics** | Period-3 limit cycle | Lazy fixed point (flat from K=2) | Breaks K=4, drifts K≥5 | Refines K=3–8, then converges |
 | **MMLU / ARC / HellaSwag** (best) | **.800 / .935 / .720** | .753 / .932 / .667 | .791 / .938 / .645 *(decays K≥5)* | **.798 / .955 / .705** *(holds to K=12)* |
