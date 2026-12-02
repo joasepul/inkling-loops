@@ -20,7 +20,7 @@ We find that in practice, changing `K` from 3 to 4 breaks the model. Perplexity 
 ![Inkling-2-Mini looped MoE architecture](figs/fig0_inkling_arch.svg)
 *Inkling-2-Mini's looped MoE architecture (top) and unrolled per-token forward pass (bottom). Running layers 6–17 three times yields 48 effective layers from 24 physical layers; pushing K from 3 to 4 resets the internal state and collapses generation.*
 
-## Why 4 loops breaks
+## 3 Period Cyclic Loop
 
 Evaluating the released checkpoint on WikiText-103 [5] (12 × 1024 test tokens) across `K = 1..10` produces a period-3 sawtooth rather than monotonic degradation:
 
@@ -93,7 +93,7 @@ On GSM8K [12] with CoT [13] (`n=50`, greedy, 4096-token budget, `clamp`), strict
 ![LoopRes off its training depth](figs/fig6_loopres_depth.png)
 *LoopRes-Qwen3-1.7B evaluated off its trained depth (K=3). Left: reply NLL on 48 SFT conversations under clamp vs. cycle key rules. Right: GSM8K CoT accuracy (n=50, 4096-token cap), showing strict accuracy (closed `</think>`), lenient fallback, and completion rate.*
 
-The real target is therefore twofold: eliminate the cycle *and* ensure extra passes do useful work on deeper problems while remaining harmless on shallow ones.
+The real target is therefore twofold: eliminate the cycle **and** ensure extra passes do useful work on deeper problems while remaining harmless on shallow ones.
 
 ## Fixing the Cycle ≠ Extra Loops Helping
 
